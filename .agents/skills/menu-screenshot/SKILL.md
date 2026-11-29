@@ -9,22 +9,29 @@ The open NSMenu is invisible to AX and to CGWindowList, so open it and click row
 coordinates read off a screenshot. Each open → capture → Esc takes about 3 s; never leave
 the menu open between commands.
 
+Run everything from the repo root with literal relative paths: Decode refuses `$VAR/click`
+as a command name, and a `cd` in a chain may not apply.
+
 1. Build the event helper once (it only posts CGEvents):
-   `swiftc -O .agents/skills/menu-screenshot/click.swift -o .scratch/menu-shot/click`
+   `mkdir -p .scratch/menu-shot && swiftc -O .agents/skills/menu-screenshot/click.swift -o .scratch/menu-shot/click`
    Usage: `click move X Y`, `click left X Y`, `click right X Y`, `click esc`.
-2. Find the status item:
+2. Find the status item (the pill-shaped icon; `adrenaline status` gives the mode without the menu):
    `osascript -e 'tell application "System Events" to tell process "Adrenaline" to get {position, size} of menu bar item 1 of menu bar 1'`
-   A y of -59 means the menu bar is auto-hidden (a full-screen app is in front): run
-   `click move <x+12> 1`, `sleep 1.5`, and read the position again; it becomes y=3.
-3. Open, capture, close, in one command so the menu is never left open:
-   `click right <x+12> 14; sleep 1; screencapture -x -R<x-250>,0,560,560 shot.png; click esc`
+   A y of -59 means the menu bar is auto-hidden (a full-screen app is in front); step 3 reveals it.
+3. Reveal, open, capture, close, in one command so the menu is never left open (X = item x + 12):
+   `.scratch/menu-shot/click move X 1; sleep 2; .scratch/menu-shot/click move X 12; sleep 0.5; .scratch/menu-shot/click right X 12; sleep 1.5; screencapture -x -R<X-260>,0,560,560 .scratch/menu-shot/shot.png; .scratch/menu-shot/click esc`
+   A shorter reveal (1.5 s, no second move) sometimes shows the bar but misses the click.
+   If the capture shows no menu, re-read the position (the owner may have just switched to a
+   full-screen app) and run it once more.
    Use a right click: a plain left click on the item cycles the mode instead of opening the
    menu. The menu hangs below the item, rows about 24 pt apart. Put screenshots you keep in `memory/<topic>/artifacts/`.
 4. Look at it: `read_file` returns no pixels for a PNG; open it in `html_preview` as
    `<img src="/abs/path/shot.png" style="width:560px">`.
-5. To click a row, add the capture origin to the row's position in the image (points; on a Retina
-   capture the PNG is twice the `-R` size, so halve its pixel coordinates — check with `sips -g pixelWidth`). Mode rows and checkboxes keep the
-   menu open, so chain `click right …; sleep 1; click left <row>; sleep 0.5; screencapture …; click esc`.
+5. To click a row, add the capture origin to the row's position in the image (points; if
+   `sips -g pixelWidth` shows the PNG wider than the `-R` width, it is a Retina capture: divide
+   by that ratio). Mode rows and checkboxes are custom views: they never draw a hover
+   highlight (only About and Quit do), and clicking them keeps the menu open, so append
+   `click left <row>; sleep 0.5; screencapture …` before the final `click esc` of step 3.
 
 Changing a checkbox changes the owner's real settings: note the value before, and put it
 back afterwards the same way. Read stored values with
