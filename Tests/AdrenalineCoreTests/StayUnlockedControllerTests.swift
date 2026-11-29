@@ -88,11 +88,11 @@ final class StayUnlockedControllerTests: XCTestCase {
 
         state.setActive(true)
         XCTAssertEqual(setting.delay, .off)
-        XCTAssertTrue(controller.isEngaged)
+        XCTAssertTrue(controller.originalDelay != nil)
 
         state.setActive(false)
         XCTAssertEqual(setting.delay, .seconds(300))
-        XCTAssertFalse(controller.isEngaged)
+        XCTAssertFalse(controller.originalDelay != nil)
     }
 
     func testDoesNothingWhenPreferenceOffOrLidClosePreventionOff() {
@@ -126,7 +126,7 @@ final class StayUnlockedControllerTests: XCTestCase {
         state.setActive(false)
 
         XCTAssertTrue(setting.setCalls.isEmpty)
-        XCTAssertFalse(controller.isEngaged)
+        XCTAssertFalse(controller.originalDelay != nil)
     }
 
     func testMissingPasswordPromptsAndSavesIt() {
@@ -158,7 +158,7 @@ final class StayUnlockedControllerTests: XCTestCase {
 
         XCTAssertEqual(setting.delay, .immediate)
         XCTAssertFalse(prefs.stayUnlockedWithLidClosed)
-        XCTAssertFalse(controller.isEngaged)
+        XCTAssertFalse(controller.originalDelay != nil)
         XCTAssertNil(state.lastErrorMessage)
     }
 
@@ -179,11 +179,11 @@ final class StayUnlockedControllerTests: XCTestCase {
             defaults: defaults,
             requestPassword: { _ in nil }
         )
-        XCTAssertTrue(relaunched.isEngaged)
+        XCTAssertTrue(relaunched.originalDelay != nil)
 
         relaunched.apply()
         XCTAssertEqual(setting.delay, .immediate)
-        XCTAssertFalse(relaunched.isEngaged)
+        XCTAssertFalse(relaunched.originalDelay != nil)
     }
 
     func testQuittingNeverPromptsAndKeepsOriginalForNextLaunch() {
@@ -197,7 +197,7 @@ final class StayUnlockedControllerTests: XCTestCase {
 
         XCTAssertEqual(retries(), [])
         XCTAssertEqual(setting.delay, .off)
-        XCTAssertTrue(controller.isEngaged)
+        XCTAssertTrue(controller.originalDelay != nil)
     }
 
     func testStatusOutputParsing() {

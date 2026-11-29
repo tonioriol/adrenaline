@@ -132,7 +132,7 @@ final class LidCloseLockResponderTests: XCTestCase {
             screenLocker: locker,
             preferences: FakePreferencesStore(),
             policyReader: policyReader,
-            isStayingUnlocked: { true }
+            stayUnlockedDelay: { .immediate }
         )
 
         monitor.emit(.closed)
@@ -269,6 +269,55 @@ final class LidCloseLockResponderTests: XCTestCase {
 
         XCTAssertEqual(sleeper.sleepCount, 1)
         _ = responder
+    }
+
+    private func makeStayingUnlocked(
+        delay: ScreenLockDelay?,
+        lid: LidState
+    ) -> (locker: FakeScreenLocker, responder: LidCloseLockResponder) {
+        let monitor = FakeLidStateMonitor()
+        monitor.currentLidState = lid
+        let locker = FakeScreenLocker()
+        let responder = LidCloseLockResponder(
+            state: AppState(isActive: true),
+            monitor: monitor,
+            screenLocker: locker,
+            preferences: FakePreferencesStore(),
+            policyReader: FakeLockPolicyReader(),
+            stayUnlockedDelay: { delay }
+        )
+        return (locker, responder)
+    }
+
+    func testStayingUnlockedLocksWhenDisplaySleepsWithLidOpen() {
+        let setup = makeStayingUnlocked(delay: .immediate, lid: .open)
+        setup.responder.displayDidSleep()
+        XCTAssertEqual(setup.locker.lockCallCount, 1)
+    }
+
+    func testStayingUnlockedDoesNotLockWhenDisplaySleepsWithLidClosed() {
+        let setup = makeStayingUnlocked(delay: .immediate, lid: .closed)
+        setup.responder.displayDidSleep()
+        XCTAssertEqual(setup.locker.lockCallCount, 0)
+    }
+
+    func testDisplaySleepLeavesLockingToMacOSWhenNotStayingUnlocked() {
+        let setup = makeStayingUnlocked(delay: nil, lid: .open)
+        setup.responder.displayDidSleep()
+        XCTAssertEqual(setup.locker.lockCallCount, 0)
+    }
+
+    func testDelayedDisplaySleepLockIsCancelledByWakeAndRunsOtherwise() {
+        let setup = makeStayingUnlocked(delay: .seconds(1), lid: .open)
+        setup.responder.displayDidSleep()
+        XCTAssertEqual(setup.locker.lockCallCount, 0)
+        setup.responder.displayDidWake()
+        RunLoop.main.run(until: Date().addingTimeInterval(1.3))
+        XCTAssertEqual(setup.locker.lockCallCount, 0)
+
+        setup.responder.displayDidSleep()
+        RunLoop.main.run(until: Date().addingTimeInterval(1.3))
+        XCTAssertEqual(setup.locker.lockCallCount, 1)
     }
 
     func testLidOpenDoesNotReadPolicyOrLock() {

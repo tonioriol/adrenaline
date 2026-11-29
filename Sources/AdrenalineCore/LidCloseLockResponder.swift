@@ -4,6 +4,8 @@ import os.log
 /// Handles what the screen does when the lid closes while Adrenaline is on:
 /// the display is always allowed to sleep (a lit panel inside a closed lid is useless),
 /// and the Mac locks like native macOS unless "Stay unlocked when lid is closed" is in effect.
+/// While staying unlocked, the macOS password setting is off, so when the display sleeps with
+/// the lid open this locks the Mac itself after the user's own delay: only a closed lid stays unlocked.
 public final class LidCloseLockResponder {
     private static let log = OSLog(subsystem: "com.tonioriol.adrenaline", category: "LidCloseLockResponder")
 
@@ -13,8 +15,10 @@ public final class LidCloseLockResponder {
     private let preferences: PreferencesProviding
     private let policyReader: MacOSLockPolicyReading
     private let awakeController: AwakeControlling?
-    private let isStayingUnlocked: () -> Bool
+    /// The user's own lock delay that "Stay unlocked" turned off; nil when not staying unlocked.
+    private let stayUnlockedDelay: () -> ScreenLockDelay?
     private let displaySleeper: DisplaySleeping?
+    private var pendingIdleLock: DispatchWorkItem?
 
     public init(
         state: AppState,
@@ -23,7 +27,7 @@ public final class LidCloseLockResponder {
         preferences: PreferencesProviding,
         policyReader: MacOSLockPolicyReading,
         awakeController: AwakeControlling? = nil,
-        isStayingUnlocked: @escaping () -> Bool = { false },
+        stayUnlockedDelay: @escaping () -> ScreenLockDelay? = { nil },
         displaySleeper: DisplaySleeping? = nil
     ) {
         self.state = state
@@ -32,7 +36,7 @@ public final class LidCloseLockResponder {
         self.preferences = preferences
         self.policyReader = policyReader
         self.awakeController = awakeController
-        self.isStayingUnlocked = isStayingUnlocked
+        self.stayUnlockedDelay = stayUnlockedDelay
         self.displaySleeper = displaySleeper
 
         let existing = monitor.onLidStateChange
@@ -56,6 +60,27 @@ public final class LidCloseLockResponder {
         }
     }
 
+    /// Call when the displays go to sleep.
+    public func displayDidSleep() {
+        guard state.isActive, monitor.currentLidState != .closed, let delay = stayUnlockedDelay() else { return }
+        switch delay {
+        case .off:
+            return
+        case .immediate:
+            lock()
+        case let .seconds(seconds):
+            let work = DispatchWorkItem { [weak self] in self?.lock() }
+            pendingIdleLock = work
+            DispatchQueue.main.asyncAfter(deadline: .now() + .seconds(seconds), execute: work)
+        }
+    }
+
+    /// Call when the displays wake: the user came back before the lock delay ran out.
+    public func displayDidWake() {
+        pendingIdleLock?.cancel()
+        pendingIdleLock = nil
+    }
+
     private func setDisplaySleepPrevented(_ prevented: Bool) {
         do {
             try awakeController?.setPreventDisplaySleep(prevented)
@@ -70,7 +95,7 @@ public final class LidCloseLockResponder {
     }
 
     private func lockOnLidCloseIfNeeded() {
-        guard !isStayingUnlocked() else { return }
+        guard stayUnlockedDelay() == nil else { return }
 
         do {
             let policy = try policyReader.currentPolicy()
@@ -79,6 +104,20 @@ public final class LidCloseLockResponder {
         } catch {
             os_log(
                 "Lid-close lock failed: %{public}s",
+                log: Self.log,
+                type: .error,
+                error.localizedDescription
+            )
+        }
+    }
+
+    private func lock() {
+        pendingIdleLock = nil
+        do {
+            try screenLocker.lock()
+        } catch {
+            os_log(
+                "Display-sleep lock failed: %{public}s",
                 log: Self.log,
                 type: .error,
                 error.localizedDescription

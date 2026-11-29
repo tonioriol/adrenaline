@@ -2,7 +2,8 @@ import Foundation
 import os.log
 
 /// While Adrenaline is on with lid-close sleep prevention and "Stay unlocked when lid is closed" checked, turns the macOS
-/// "Require password after display is turned off" setting off, and puts the user's own
+/// "Require password after display is turned off" setting off (LidCloseLockResponder still locks
+/// after that delay when the display sleeps with the lid open), and puts the user's own
 /// setting back as soon as either stops being true. The original setting is persisted
 /// before it is changed so a crash is repaired on the next launch.
 public final class StayUnlockedController {
@@ -56,7 +57,8 @@ public final class StayUnlockedController {
         }
     }
 
-    public var isEngaged: Bool { savedDelay != nil }
+    /// The user's own lock delay while it is turned off; nil when not engaged.
+    public var originalDelay: ScreenLockDelay? { savedDelay }
 
     /// Stops asking for the password from now on. Call before quitting.
     public func prepareForTermination() {

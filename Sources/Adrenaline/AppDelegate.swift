@@ -48,7 +48,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
             preferences: preferences,
             policyReader: lockPolicyReader,
             awakeController: awake,
-            isStayingUnlocked: { [weak stayUnlockedController] in stayUnlockedController?.isEngaged ?? false },
+            stayUnlockedDelay: { [weak stayUnlockedController] in stayUnlockedController?.originalDelay },
             displaySleeper: PmsetDisplaySleeper()
         )
 
@@ -80,6 +80,14 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         }
         self.holdController = holdController
         self.holdSocketServer = holdSocketServer
+
+        let workspaceCenter = NSWorkspace.shared.notificationCenter
+        workspaceCenter.addObserver(forName: NSWorkspace.screensDidSleepNotification, object: nil, queue: .main) { _ in
+            lidCloseLockResponder.displayDidSleep()
+        }
+        workspaceCenter.addObserver(forName: NSWorkspace.screensDidWakeNotification, object: nil, queue: .main) { _ in
+            lidCloseLockResponder.displayDidWake()
+        }
 
         if preferences.activationMode != .on {
             // Puts back a lock setting left changed by a crash.
