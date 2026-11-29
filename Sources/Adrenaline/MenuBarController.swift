@@ -124,10 +124,7 @@ final class MenuBarController: NSObject {
     }
 
     private func statusImage() -> NSImage? {
-        if state.isBusy {
-            return symbolImage(named: "hourglass")
-        }
-
+        // A mode change shows the new mode at once; a change that fails shows the warning.
         if state.lastErrorMessage != nil {
             return symbolImage(named: "exclamationmark.triangle")
         }
@@ -149,8 +146,6 @@ final class MenuBarController: NSObject {
         }
 
         switch symbolName {
-        case "hourglass":
-            return legacySymbolImage(text: "⌛")
         case "exclamationmark.triangle":
             return legacySymbolImage(text: "⚠")
         default:
