@@ -5,6 +5,9 @@ description: Open Adrenaline's menu-bar menu, click its rows and screenshot it f
 
 # Screenshot Adrenaline's menu
 
+This opens the menu on the owner's screen: run it only when he asked for a menu screenshot
+or check, never to test this skill unprompted.
+
 The open NSMenu is invisible to AX and to CGWindowList, so open it and click rows by
 coordinates read off a screenshot. Each open → capture → Esc takes about 3 s; never leave
 the menu open between commands.
