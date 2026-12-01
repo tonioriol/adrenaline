@@ -4,6 +4,15 @@ All notable changes to Adrenaline are documented here. Adrenaline follows [Seman
 
 - - -
 
+## [v0.9.3](https://github.com/tonioriol/adrenaline/releases/tag/v0.9.3) - 2026-12-01
+
+#### Bug Fixes
+- Stay unlocked only while the lid is closed
+- Show the new mode at once instead of an hourglass
+
+- - -
+
+
 ## [v0.9.2](https://github.com/tonioriol/adrenaline/releases/tag/v0.9.2) - 2026-11-27
 
 #### Bug Fixes
