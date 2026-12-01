@@ -58,11 +58,7 @@ final class MacOSLockPolicyReaderTests: XCTestCase {
     }
 
     private func makeReader(screenSaverValues: [String: Any]) -> MacOSLockPolicyReader {
-        let suiteName = "MacOSLockPolicyReaderTests.\(UUID().uuidString)"
-        let defaults = UserDefaults(suiteName: suiteName)!
-        addTeardownBlock {
-            defaults.removePersistentDomain(forName: suiteName)
-        }
+        let defaults = makeIsolatedDefaults()
         for (key, value) in screenSaverValues {
             defaults.set(value, forKey: key)
         }

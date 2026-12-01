@@ -44,17 +44,10 @@ private final class FakePreferences: PreferencesProviding {
 
 final class StayUnlockedControllerTests: XCTestCase {
     private var defaults: UserDefaults!
-    private var suiteName: String!
 
     override func setUp() {
         super.setUp()
-        suiteName = "AdrenalineTests.\(UUID().uuidString)"
-        defaults = UserDefaults(suiteName: suiteName)
-    }
-
-    override func tearDown() {
-        defaults.removePersistentDomain(forName: suiteName)
-        super.tearDown()
+        defaults = makeIsolatedDefaults()
     }
 
     private func make(

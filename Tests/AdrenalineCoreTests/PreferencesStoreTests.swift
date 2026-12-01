@@ -23,18 +23,6 @@ final class PreferencesStoreTests: XCTestCase {
         return counts
     }
 
-    private func makeIsolatedDefaults(file: StaticString = #file, line: UInt = #line) -> UserDefaults {
-        let suiteName = "AdrenalineTests.\(UUID().uuidString)"
-        guard let defaults = UserDefaults(suiteName: suiteName) else {
-            XCTFail("Could not create test UserDefaults suite", file: file, line: line)
-            return UserDefaults.standard
-        }
-        addTeardownBlock {
-            defaults.removePersistentDomain(forName: suiteName)
-        }
-        return defaults
-    }
-
     func testEmptyDefaultsYieldSpecDefaults() {
         let defaults = makeIsolatedDefaults()
         let store = PreferencesStore(defaults: defaults)
