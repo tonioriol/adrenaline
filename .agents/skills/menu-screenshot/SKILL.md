@@ -27,7 +27,7 @@ as a command name, and a `cd` in a chain may not apply.
    If the capture shows no menu, re-read the position (the owner may have just switched to a
    full-screen app) and run it once more.
    Use a right click: a plain left click on the item cycles the mode instead of opening the
-   menu. The menu hangs below the item, rows about 24 pt apart. Put screenshots you keep in `memory/<topic>/artifacts/`.
+   menu. The menu hangs below the item, rows about 24 pt apart. Put screenshots in `memory/<topic>/.scratch/<AGENT-NAME>/`; record what they show in the note.
 4. Look at it: `read_file` returns no pixels for a PNG; open it in `html_preview` as
    `<img src="/abs/path/shot.png" style="width:560px">`.
 5. To click a row, add the capture origin to the row's position in the image (points; if
