@@ -1,6 +1,9 @@
 # AGENTS.md — Adrenaline
 
-Other agents work in this checkout and commit straight to `main`.
+Other agents work in this checkout and commit straight to `main`. Touch only what your task created
+or was asked to change (files, processes, build outputs); leave the rest as found and report
+anything unexpected. Never `git stash`, `checkout -- .`, `reset --hard`, `clean` or rebase commits
+you didn't write.
 
 ## Committing and releasing
 
