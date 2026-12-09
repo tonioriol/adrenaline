@@ -1,6 +1,6 @@
 cask "adrenaline" do
-  version "0.9.2"
-  sha256 "809890146080cdcbd2035395108347720e7474c80de6473e389bf06c50e22d3b"
+  version "0.9.3"
+  sha256 "303a856923d6882f38b59327768bbd40919a5623f73b948a6353ee433a16d57c"
 
   url "https://github.com/tonioriol/adrenaline/releases/download/v#{version}/Adrenaline-v#{version}.zip"
   name "Adrenaline"
