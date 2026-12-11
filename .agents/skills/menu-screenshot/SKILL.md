@@ -1,6 +1,6 @@
 ---
 name: menu-screenshot
-description: Open Adrenaline's menu-bar menu, click its rows and screenshot it from an agent shell, without taking over the owner's screen for long. Use to check what the menu shows (mode rows, setting checkboxes, holds) after a change or for a report.
+description: Open Adrenaline's menu-bar menu, click its rows and screenshot it from an agent shell, without taking over the owner's screen for long. Use for checking what the menu shows (mode rows, setting checkboxes, holds) after a change or for a report.
 ---
 
 # Screenshot Adrenaline's menu
