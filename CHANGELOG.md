@@ -4,6 +4,14 @@ All notable changes to Adrenaline are documented here. Adrenaline follows [Seman
 
 - - -
 
+## [v0.9.4](https://github.com/tonioriol/adrenaline/releases/tag/v0.9.4) - 2026-12-16
+
+#### Bug Fixes
+- Read the live screen-lock setting so lid close never locks when it is off
+
+- - -
+
+
 ## [v0.9.3](https://github.com/tonioriol/adrenaline/releases/tag/v0.9.3) - 2026-12-01
 
 #### Bug Fixes
