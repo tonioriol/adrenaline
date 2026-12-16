@@ -2,67 +2,44 @@ import XCTest
 @testable import AdrenalineCore
 
 final class MacOSLockPolicyReaderTests: XCTestCase {
-    func testAskForPasswordIntegerOneRequiresPassword() throws {
-        let reader = makeReader(screenSaverValues: ["askForPassword": 1])
+    func testScreenLockOffDoesNotRequirePassword() throws {
+        // The reported failure: macOS screen lock is off while com.apple.screensaver askForPassword still reads 1.
+        let reader = MacOSLockPolicyReader(setting: StubScreenLockSetting(result: .success(.off)))
 
-        let policy = try reader.currentPolicy()
-
-        XCTAssertTrue(policy.requiresPassword)
+        XCTAssertFalse(try reader.currentPolicy().requiresPassword)
     }
 
-    func testAskForPasswordBooleanTrueRequiresPassword() throws {
-        let reader = makeReader(screenSaverValues: ["askForPassword": true])
+    func testImmediateDelayRequiresPassword() throws {
+        let reader = MacOSLockPolicyReader(setting: StubScreenLockSetting(result: .success(.immediate)))
 
-        let policy = try reader.currentPolicy()
-
-        XCTAssertTrue(policy.requiresPassword)
+        XCTAssertTrue(try reader.currentPolicy().requiresPassword)
     }
 
-    func testAskForPasswordStringTrueRequiresPassword() throws {
-        let reader = makeReader(screenSaverValues: ["askForPassword": "true"])
+    func testTimedDelayRequiresPassword() throws {
+        let reader = MacOSLockPolicyReader(setting: StubScreenLockSetting(result: .success(.seconds(300))))
 
-        let policy = try reader.currentPolicy()
-
-        XCTAssertTrue(policy.requiresPassword)
+        XCTAssertTrue(try reader.currentPolicy().requiresPassword)
     }
 
-    func testAskForPasswordIntegerZeroDoesNotRequirePassword() throws {
-        let reader = makeReader(screenSaverValues: ["askForPassword": 0])
+    func testUnreadableStatusThrows() {
+        let reader = MacOSLockPolicyReader(
+            setting: StubScreenLockSetting(result: .failure(ScreenLockSettingError.statusUnreadable("boom")))
+        )
 
-        let policy = try reader.currentPolicy()
+        XCTAssertThrowsError(try reader.currentPolicy())
+    }
+}
 
-        XCTAssertFalse(policy.requiresPassword)
+private final class StubScreenLockSetting: ScreenLockSettingControlling {
+    let result: Result<ScreenLockDelay, Error>
+
+    init(result: Result<ScreenLockDelay, Error>) {
+        self.result = result
     }
 
-    func testAskForPasswordBooleanFalseDoesNotRequirePassword() throws {
-        let reader = makeReader(screenSaverValues: ["askForPassword": false])
-
-        let policy = try reader.currentPolicy()
-
-        XCTAssertFalse(policy.requiresPassword)
+    func currentDelay() throws -> ScreenLockDelay {
+        try result.get()
     }
 
-    func testMissingAskForPasswordDoesNotRequirePassword() throws {
-        let reader = makeReader(screenSaverValues: [:])
-
-        let policy = try reader.currentPolicy()
-
-        XCTAssertFalse(policy.requiresPassword)
-    }
-
-    func testInvalidAskForPasswordDoesNotRequirePassword() throws {
-        let reader = makeReader(screenSaverValues: ["askForPassword": "not-a-bool"])
-
-        let policy = try reader.currentPolicy()
-        XCTAssertFalse(policy.requiresPassword)
-    }
-
-    private func makeReader(screenSaverValues: [String: Any]) -> MacOSLockPolicyReader {
-        let defaults = makeIsolatedDefaults()
-        for (key, value) in screenSaverValues {
-            defaults.set(value, forKey: key)
-        }
-
-        return MacOSLockPolicyReader(screenSaverDefaults: defaults)
-    }
+    func setDelay(_ delay: ScreenLockDelay, password: String) throws {}
 }

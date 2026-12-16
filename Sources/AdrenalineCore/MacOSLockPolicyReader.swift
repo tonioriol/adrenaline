@@ -12,32 +12,17 @@ public protocol MacOSLockPolicyReading: AnyObject {
     func currentPolicy() throws -> MacOSLockPolicy
 }
 
+/// Reads the live "Require password after screen saver begins or display is turned off" setting.
+/// The `com.apple.screensaver askForPassword` default is stale on modern macOS (it stays 1 after the
+/// setting is turned off), so `sysadminctl -screenLock status` is the source of truth.
 public final class MacOSLockPolicyReader: MacOSLockPolicyReading {
-    private static let screenSaverSuiteName = "com.apple.screensaver"
-    private static let askForPasswordKey = "askForPassword"
+    private let setting: ScreenLockSettingControlling
 
-    private let screenSaverDefaults: UserDefaults
-
-    public convenience init() {
-        self.init(screenSaverDefaults: UserDefaults(suiteName: Self.screenSaverSuiteName) ?? .standard)
-    }
-
-    public init(screenSaverDefaults: UserDefaults) {
-        self.screenSaverDefaults = screenSaverDefaults
+    public init(setting: ScreenLockSettingControlling = SysadminctlScreenLockSetting()) {
+        self.setting = setting
     }
 
     public func currentPolicy() throws -> MacOSLockPolicy {
-        MacOSLockPolicy(
-            requiresPassword: Self.boolValue(screenSaverDefaults.object(forKey: Self.askForPasswordKey))
-        )
-    }
-
-    private static func boolValue(_ value: Any?) -> Bool {
-        if let bool = value as? Bool { return bool }
-        if let number = value as? NSNumber { return number.intValue != 0 }
-        if let string = value as? String {
-            return string == "1" || string.lowercased() == "true" || string.lowercased() == "yes"
-        }
-        return false
+        MacOSLockPolicy(requiresPassword: try setting.currentDelay() != .off)
     }
 }
