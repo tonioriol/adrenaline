@@ -1,6 +1,6 @@
 # Supervise — adrenaline
 
-Scope: root agents whose workspace is /Users/tr0n/Code/adrenaline (excluding [TRIAGE] agents and the master triager).
+Scope: root agents whose workspace is /Users/tr0n/Code/adrenaline (excluding [TRIAGE] agents and the main supervisor).
 
 Sources:
 - Agents: list_agents for this workspace, active, all statuses, roots only.
@@ -11,5 +11,5 @@ Sources:
 
 No Slack, mail, Linear or tracker for this project.
 
-Alerts: questions go through the master triager to the owner.
+Alerts: questions go through the main supervisor to the owner.
 Workflow for new work: plain agent in this checkout following AGENTS.md (commit to main, push only when asked); memory skill for docs/feat.
