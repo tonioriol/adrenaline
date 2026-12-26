@@ -86,6 +86,19 @@ final class HoldSocketServerTests: XCTestCase {
         XCTAssertTrue(try XCTUnwrap(status["holds"] as? [[String: Any]]).isEmpty)
     }
 
+    func testHoldRefusedWhileOffStillReleasesTheEarlierOneOnDisconnect() throws {
+        var client: HoldSocketClient? = try HoldSocketClient(path: path)
+        _ = try call(client!, ["cmd": "hold"])
+        holds.setMode(.off)
+        let refused = try call(client!, ["cmd": "hold"])
+        XCTAssertEqual(refused["ok"] as? Bool, false)
+
+        client = nil
+        spin { holds.holds.isEmpty }
+        holds.setMode(.auto)
+        XCTAssertFalse(state.isActive, "a dead client must not keep the Mac awake")
+    }
+
     func testBadRequestsGetErrors() throws {
         let client = try HoldSocketClient(path: path)
         let unknown = try call(client, ["cmd": "nope"])

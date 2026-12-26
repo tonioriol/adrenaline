@@ -166,10 +166,10 @@ public final class HoldSocketServer {
         switch command {
         case "hold":
             let pid = (request["pid"] as? NSNumber)?.int32Value ?? connection.peerPID
-            connection.holdID = holds.acquire(reason: request["reason"] as? String, pid: pid, replacing: connection.holdID)
-            guard let id = connection.holdID else {
+            guard let id = holds.acquire(reason: request["reason"] as? String, pid: pid, replacing: connection.holdID) else {
                 return ["ok": false, "error": "Adrenaline is in Off mode"]
             }
+            connection.holdID = id
             return ["ok": true, "id": id]
         case "release":
             if let id = connection.holdID { holds.release(id) }
