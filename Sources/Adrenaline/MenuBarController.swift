@@ -190,7 +190,7 @@ final class MenuBarController: NSObject {
             status = holds.mode == .auto ? "Waiting for a hold" : "Not preventing sleep"
         }
         var lines = ["Adrenaline — \(holds.mode.rawValue.capitalized)", status]
-        if !holds.holds.isEmpty {
+        if holds.mode != .off, !holds.holds.isEmpty {
             lines.append("Held by: " + holds.holds.map { holdLabel($0, includePID: false) }.joined(separator: ", "))
         }
         lines.append("Click for \(holds.nextMode.rawValue.capitalized) · right-click or hold for the menu")
@@ -329,8 +329,9 @@ final class MenuBarController: NSObject {
     private func refreshHoldItems() {
         guard let menu = visibleMenu else { return }
         for item in holdItems { menu.removeItem(item) }
-        holdHeading.isHidden = holds.holds.isEmpty
-        holdItems = holds.holds.map { hold in
+        let holding = holds.mode == .off ? [] : holds.holds
+        holdHeading.isHidden = holding.isEmpty
+        holdItems = holding.map { hold in
             let item = NSMenuItem(title: holdLabel(hold, includePID: true), action: nil, keyEquivalent: "")
             item.isEnabled = false
             item.indentationLevel = 1

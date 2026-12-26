@@ -35,7 +35,7 @@ Adrenaline listens on a Unix socket at `~/Library/Application Support/Adrenaline
 | `{"cmd":"release"}` | Drop this connection's hold |
 | `{"cmd":"status"}` | Report `mode`, `active`, `busy`, `holdDriven` and the current `holds` |
 
-Each request gets one JSON reply with an `ok` field. A hold belongs to its connection, so if the client exits or crashes, the hold goes away with it. In Auto, the last release turns sleep prevention off. On stays active without holds. Switching to Off drops existing holds and refuses new ones; switch back to Auto and have the client request a new hold to let it keep the Mac awake again.
+Each request gets one JSON reply with an `ok` field. A hold belongs to its connection, so if the client exits or crashes, the hold goes away with it. In Auto, the last release turns sleep prevention off. On stays active without holds. Off ignores existing holds and refuses new ones; back in Auto, holds whose clients are still connected keep the Mac awake again.
 
 Node / Bun:
 

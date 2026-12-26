@@ -39,6 +39,7 @@ public final class HoldController {
     private var reapplyPending = false
 
     public private(set) var mode: ActivationMode
+    /// Kept while Off, where they have no effect: their holders are still connected and expect them back in Auto.
     public private(set) var holds: [Hold] = []
     public var isAutoHeld: Bool { mode == .auto && !holds.isEmpty }
     public var isHoldDriven: Bool { isAutoHeld && (state.isActive || requestedActive == true) }
@@ -54,7 +55,6 @@ public final class HoldController {
     public func setMode(_ mode: ActivationMode) {
         let changed = self.mode != mode
         self.mode = mode
-        if mode == .off { holds.removeAll() }
         if changed {
             if wantsActive { reapplyPending = true }
             notify()

@@ -81,12 +81,22 @@ final class HoldControllerTests: XCTestCase {
         XCTAssertEqual(coordinator.turnOffCount, 1)
     }
 
-    func testOffClearsAndRefusesHoldsEvenDuringTurnOn() throws {
+    func testClickingThroughOffBackToAutoKeepsAConnectedHold() throws {
+        let id = try XCTUnwrap(holds.acquire(reason: "agents", pid: 42))
+        holds.setMode(.on)
+        holds.setMode(.off)
+        XCTAssertFalse(state.isActive)
+        holds.setMode(.auto)
+        XCTAssertTrue(state.isActive)
+        holds.release(id)
+        XCTAssertFalse(state.isActive)
+    }
+
+    func testOffIgnoresAndRefusesHoldsEvenDuringTurnOn() throws {
         coordinator.deferTransitions = true
         let id = try XCTUnwrap(holds.acquire(reason: "a", pid: 42))
         holds.setMode(.off)
         XCTAssertNil(holds.acquire(reason: "b", pid: nil))
-        XCTAssertTrue(holds.holds.isEmpty)
         coordinator.finishPending()
         coordinator.finishPending()
         XCTAssertFalse(state.isActive)
