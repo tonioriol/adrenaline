@@ -9,6 +9,7 @@ private final class FakePrivilegedHelperClient: PrivilegedHelperClientProtocol {
     var answerInstall: (() -> Void)?
     /// While the old helper is gone and the new one not yet there.
     var isUnreachable = false
+    var enableFailuresLeft = 0
     private let unreachable = TestError(errorDescription: "unreachable")
     var enabled = false
     var installCallCount = 0
@@ -38,6 +39,10 @@ private final class FakePrivilegedHelperClient: PrivilegedHelperClientProtocol {
     func enableLidClosePrevention(completion: @escaping (Error?) -> Void) {
         enableCallCount += 1
         if isUnreachable { return completion(unreachable) }
+        if enableFailuresLeft > 0 {
+            enableFailuresLeft -= 1
+            return completion(unreachable)
+        }
         if let enableError {
             completion(enableError)
             return
@@ -132,6 +137,18 @@ final class LidCloseControllerTests: XCTestCase {
 
         helper.answerInstall?()
         XCTAssertEqual(helper.enableCallCount, 2, "the new helper was not told who it works for")
+        withExtendedLifetime(controller) {}
+    }
+
+    func testNewHelperIsToldAgainWhenTheFirstCallToItFails() {
+        let helper = FakePrivilegedHelperClient()
+        helper.holdsInstall = true
+        let controller = enableWithOutdatedHelper(helper)
+
+        helper.enableFailuresLeft = 1
+        helper.answerInstall?()
+
+        XCTAssertEqual(helper.enableCallCount, 3)
         withExtendedLifetime(controller) {}
     }
 

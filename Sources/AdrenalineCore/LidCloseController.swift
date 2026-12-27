@@ -72,7 +72,11 @@ public final class LidCloseController: LidCloseControlling {
             // The new helper has to learn which process it is keeping the Mac awake for, and a
             // turn-off made while it replaced the old one may have reached neither.
             if self.isWanted {
-                self.helperClient.enableLidClosePrevention { _ in }
+                self.helperClient.enableLidClosePrevention { [weak self] error in
+                    guard let self, let error, self.isWanted else { return }
+                    NSLog("Adrenaline: new helper did not take over, trying again: \(error.localizedDescription)")
+                    self.helperClient.enableLidClosePrevention { _ in }
+                }
             } else {
                 self.helperClient.disableLidClosePrevention { _ in }
             }
