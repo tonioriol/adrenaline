@@ -2,6 +2,7 @@ import Foundation
 
 public final class LidCloseController: LidCloseControlling {
     private let helperClient: PrivilegedHelperClientProtocol
+    private let retryDelay: TimeInterval
     private var isWanted = false
     private var updatePending = false
     private var updateOffered = false
@@ -9,8 +10,9 @@ public final class LidCloseController: LidCloseControlling {
     /// A turn-on that found no helper answering while the new one replaced it.
     private var enableAfterUpdate: (() -> Void)?
 
-    public init(helperClient: PrivilegedHelperClientProtocol = PrivilegedHelperClient()) {
+    public init(helperClient: PrivilegedHelperClientProtocol = PrivilegedHelperClient(), retryDelay: TimeInterval = 2) {
         self.helperClient = helperClient
+        self.retryDelay = retryDelay
     }
 
     public func enable(completion: @escaping (Error?) -> Void) {
@@ -75,7 +77,13 @@ public final class LidCloseController: LidCloseControlling {
                 self.helperClient.enableLidClosePrevention { [weak self] error in
                     guard let self, let error, self.isWanted else { return }
                     NSLog("Adrenaline: new helper did not take over, trying again: \(error.localizedDescription)")
-                    self.helperClient.enableLidClosePrevention { _ in }
+                    DispatchQueue.main.asyncAfter(deadline: .now() + self.retryDelay) { [weak self] in
+                        guard let self, self.isWanted else { return }
+                        self.helperClient.enableLidClosePrevention { error in
+                            guard let error else { return }
+                            NSLog("Adrenaline: new helper did not take over: \(error.localizedDescription)")
+                        }
+                    }
                 }
             } else {
                 self.helperClient.disableLidClosePrevention { _ in }

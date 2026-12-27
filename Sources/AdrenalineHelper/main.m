@@ -52,7 +52,8 @@ extern CFDictionaryRef IOPMCopySystemPowerSettings(void);
         _ownerWatch = [[OwnerWatch alloc] initWithGrace:kAbandonedGrace onAbandoned:^{
             [weakSelf releaseAbandonedPrevention];
         }];
-        if ([HelperDelegate savedEngaged] && [HelperDelegate readSleepDisabled].boolValue) {
+        // Not checked against the setting yet: at boot macOS may restore it after this runs.
+        if ([HelperDelegate savedEngaged]) {
             [_ownerWatch awaitOwner];
         }
     }
@@ -136,6 +137,12 @@ extern CFDictionaryRef IOPMCopySystemPowerSettings(void);
 
 - (void)releaseAbandonedPrevention {
     _engaged = NO;
+    NSNumber *disabled = [HelperDelegate readSleepDisabled];
+    if (disabled != nil && !disabled.boolValue) {
+        // Someone else turned it off: drop the mark, or it would claim a later `pmset` setting.
+        [HelperDelegate saveEngaged:NO];
+        return;
+    }
     [self setLidClosePrevention:NO reply:^(NSNumber *success, NSString *errorMessage) {
         NSLog(@"Adrenaline ended without turning lid-close prevention off; released: %@ %@", success, errorMessage ?: @"");
     }];

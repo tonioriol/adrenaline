@@ -119,7 +119,7 @@ final class LidCloseControllerTests: XCTestCase {
 
     private func enableWithOutdatedHelper(_ helper: FakePrivilegedHelperClient) -> LidCloseController {
         helper.installedVersion = AdrenalineHelperConstants.helperVersion - 1
-        let controller = LidCloseController(helperClient: helper)
+        let controller = LidCloseController(helperClient: helper, retryDelay: 0.05)
         controller.enable { XCTAssertNil($0) }
         XCTAssertEqual(helper.installCallCount, 0, "asked before the old helper confirmed")
         controller.status { _ in }
@@ -148,8 +148,29 @@ final class LidCloseControllerTests: XCTestCase {
         helper.enableFailuresLeft = 1
         helper.answerInstall?()
 
+        XCTAssertEqual(helper.enableCallCount, 2, "tried again without waiting")
+        waitForRetry()
         XCTAssertEqual(helper.enableCallCount, 3)
         withExtendedLifetime(controller) {}
+    }
+
+    func testTurningOffBeforeTheNewHelperIsToldAgainStaysOff() {
+        let helper = FakePrivilegedHelperClient()
+        helper.holdsInstall = true
+        let controller = enableWithOutdatedHelper(helper)
+
+        helper.enableFailuresLeft = 1
+        helper.answerInstall?()
+        controller.disable { _ in }
+        waitForRetry()
+
+        XCTAssertFalse(helper.enabled)
+    }
+
+    private func waitForRetry() {
+        let waited = expectation(description: "retry delay passed")
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { waited.fulfill() }
+        wait(for: [waited], timeout: 2)
     }
 
     func testUpdateAnsweredAfterTurningOffDoesNotTurnItBackOn() {
