@@ -4,6 +4,18 @@ All notable changes to Adrenaline are documented here. Adrenaline follows [Seman
 
 - - -
 
+## [v0.9.5](https://github.com/tonioriol/adrenaline/releases/tag/v0.9.5) - 2026-12-27
+
+#### Bug Fixes
+- Tell a new helper again when its first call fails
+- Release a leftover sleep block after a power cut
+- Let the Mac sleep again after a crash or Force Quit
+- Release a hold whose connection asked again while Off
+- Keep connected holds when the mode passes through Off
+
+- - -
+
+
 ## [v0.9.4](https://github.com/tonioriol/adrenaline/releases/tag/v0.9.4) - 2026-12-16
 
 #### Bug Fixes
