@@ -137,5 +137,17 @@
                type="application/octet-stream"
                sparkle:edSignature="vXi6of6ZX6Z6TlmuLTAcXi0XrI2T9oAHK4KkacK/gfkhiSXnV7CrnfoAtBNSd1/cc9CXR+5Tjwq+DRMpURtkCw==" length="5331060" />
 </item>
+            <item>
+    <title>Adrenaline 0.9.5</title>
+    <pubDate>Sun, 27 Dec 2026 12:04:05 +0000</pubDate>
+    <sparkle:version>0.9.5</sparkle:version>
+    <sparkle:shortVersionString>0.9.5</sparkle:shortVersionString>
+    <sparkle:minimumSystemVersion>10.13</sparkle:minimumSystemVersion>
+    <sparkle:releaseNotesLink>https://tonioriol.github.io/adrenaline/releases/latest.html</sparkle:releaseNotesLink>
+    <sparkle:fullReleaseNotesLink>https://github.com/tonioriol/adrenaline/releases</sparkle:fullReleaseNotesLink>
+    <enclosure url="https://github.com/tonioriol/adrenaline/releases/download/v0.9.5/Adrenaline-v0.9.5.zip"
+               type="application/octet-stream"
+               sparkle:edSignature="OwRgppiZ0M5y9rcoFMl9q0cgwEku91tBo4KzQgue/3ldI1IpItbuX46k3g8ETQwt5+lVLfaVar6/LIiEDWYXCQ==" length="5354058" />
+</item>
     </channel>
 </rss>
