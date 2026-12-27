@@ -23,6 +23,9 @@ static NSString *const kSleepDisabledKey = @"SleepDisabled";
 /// How long prevention outlives an app that crashed or was force quit: long enough for a
 /// watchdog to reopen the app without a closed Mac falling asleep in between.
 static const NSTimeInterval kAbandonedGrace = 300;
+/// Saved while Adrenaline keeps SleepDisabled on. macOS saves that setting too, so after a power
+/// cut this tells our leftover from one the user set with `pmset`.
+static NSString *const kEngagedKey = @"Engaged";
 
 // Private IOKit power-management SPI (same calls `pmset disablesleep` uses).
 extern IOReturn IOPMSetSystemPowerSetting(CFStringRef key, CFTypeRef value);
@@ -49,6 +52,9 @@ extern CFDictionaryRef IOPMCopySystemPowerSettings(void);
         _ownerWatch = [[OwnerWatch alloc] initWithGrace:kAbandonedGrace onAbandoned:^{
             [weakSelf releaseAbandonedPrevention];
         }];
+        if ([HelperDelegate savedEngaged] && [HelperDelegate readSleepDisabled].boolValue) {
+            [_ownerWatch awaitOwner];
+        }
     }
     return self;
 }
@@ -96,11 +102,17 @@ extern CFDictionaryRef IOPMCopySystemPowerSettings(void);
 }
 
 - (void)setLidClosePrevention:(BOOL)enabled reply:(void (^)(NSNumber *, NSString *))reply {
+    if (enabled) {
+        [HelperDelegate saveEngaged:YES];
+    }
     IOReturn result = IOPMSetSystemPowerSetting((__bridge CFStringRef)kSleepDisabledKey,
                                                 enabled ? kCFBooleanTrue : kCFBooleanFalse);
     if (result != kIOReturnSuccess) {
         reply(@NO, [NSString stringWithFormat:@"Failed to update SleepDisabled: IOReturn %d", result]);
         return;
+    }
+    if (!enabled) {
+        [HelperDelegate saveEngaged:NO];
     }
 
     NSNumber *actual = [HelperDelegate readSleepDisabled];
@@ -109,6 +121,15 @@ extern CFDictionaryRef IOPMCopySystemPowerSettings(void);
         return;
     }
     reply(@(actual.boolValue == enabled), nil);
+}
+
++ (BOOL)savedEngaged {
+    return CFPreferencesGetAppBooleanValue((__bridge CFStringRef)kEngagedKey, (__bridge CFStringRef)kHelperMachServiceName, NULL);
+}
+
++ (void)saveEngaged:(BOOL)engaged {
+    CFPreferencesSetAppValue((__bridge CFStringRef)kEngagedKey, engaged ? kCFBooleanTrue : NULL, (__bridge CFStringRef)kHelperMachServiceName);
+    CFPreferencesAppSynchronize((__bridge CFStringRef)kHelperMachServiceName);
 }
 
 // MARK: - App Ended Without Turning Off

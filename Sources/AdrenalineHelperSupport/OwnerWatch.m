@@ -48,10 +48,13 @@
     }
     dispatch_source_cancel(source);
     [_owners removeObjectForKey:@(pid)];
-    if (_owners.count > 0) {
-        return;
+    if (_owners.count == 0) {
+        [self awaitOwner];
     }
+}
 
+- (void)awaitOwner {
+    [self cancelGrace];
     _graceTimer = dispatch_source_create(DISPATCH_SOURCE_TYPE_TIMER, 0, 0, dispatch_get_main_queue());
     dispatch_source_set_timer(_graceTimer, dispatch_time(DISPATCH_TIME_NOW, (int64_t)(_grace * NSEC_PER_SEC)),
                               DISPATCH_TIME_FOREVER, 0);

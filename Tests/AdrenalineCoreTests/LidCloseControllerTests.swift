@@ -7,6 +7,9 @@ private final class FakePrivilegedHelperClient: PrivilegedHelperClientProtocol {
     /// Set to leave the password prompt unanswered; call it to answer.
     var holdsInstall = false
     var answerInstall: (() -> Void)?
+    /// While the old helper is gone and the new one not yet there.
+    var isUnreachable = false
+    private let unreachable = TestError(errorDescription: "unreachable")
     var enabled = false
     var installCallCount = 0
     var enableCallCount = 0
@@ -17,6 +20,7 @@ private final class FakePrivilegedHelperClient: PrivilegedHelperClientProtocol {
     var disableError: Error?
 
     func helperVersion(completion: @escaping (Result<Int, Error>) -> Void) {
+        if isUnreachable { return completion(.failure(unreachable)) }
         completion(installedVersion.map { .success($0) } ?? .failure(TestError(errorDescription: "no helper")))
     }
 
@@ -33,6 +37,7 @@ private final class FakePrivilegedHelperClient: PrivilegedHelperClientProtocol {
 
     func enableLidClosePrevention(completion: @escaping (Error?) -> Void) {
         enableCallCount += 1
+        if isUnreachable { return completion(unreachable) }
         if let enableError {
             completion(enableError)
             return
@@ -43,6 +48,7 @@ private final class FakePrivilegedHelperClient: PrivilegedHelperClientProtocol {
 
     func disableLidClosePrevention(completion: @escaping (Error?) -> Void) {
         disableCallCount += 1
+        if isUnreachable { return completion(unreachable) }
         if let disableError {
             completion(disableError)
             return
@@ -135,6 +141,52 @@ final class LidCloseControllerTests: XCTestCase {
         let controller = enableWithOutdatedHelper(helper)
 
         controller.disable { _ in }
+        helper.answerInstall?()
+
+        XCTAssertFalse(helper.enabled)
+    }
+
+    func testTurningOffWhileTheHelperIsReplacedIsAppliedByTheNewOne() {
+        let helper = FakePrivilegedHelperClient()
+        helper.holdsInstall = true
+        let controller = enableWithOutdatedHelper(helper)
+
+        helper.isUnreachable = true
+        controller.disable { _ in }
+        helper.isUnreachable = false
+        helper.answerInstall?()
+
+        XCTAssertFalse(helper.enabled)
+    }
+
+    func testTurningOnWhileTheHelperIsReplacedWaitsForTheNewOne() {
+        let helper = FakePrivilegedHelperClient()
+        helper.holdsInstall = true
+        let controller = enableWithOutdatedHelper(helper)
+        controller.disable { _ in }
+        var results: [Error?] = []
+
+        helper.isUnreachable = true
+        controller.enable { results.append($0) }
+        XCTAssertEqual(results.count, 0)
+        XCTAssertEqual(helper.installCallCount, 1, "asked for the password twice")
+        helper.isUnreachable = false
+        helper.answerInstall?()
+
+        XCTAssertEqual(results.count, 1)
+        XCTAssertNil(results.first ?? nil)
+        XCTAssertTrue(helper.enabled)
+    }
+
+    func testTurnOnThatFailedWhileTheHelperIsReplacedStaysOff() {
+        let helper = FakePrivilegedHelperClient()
+        helper.holdsInstall = true
+        let controller = enableWithOutdatedHelper(helper)
+        controller.disable { _ in }
+
+        helper.enableError = TestError(errorDescription: "interrupted")
+        controller.enable { XCTAssertNotNil($0) }
+        helper.enableError = nil
         helper.answerInstall?()
 
         XCTAssertFalse(helper.enabled)

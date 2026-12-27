@@ -4,6 +4,8 @@
 <dict>
     <key>Label</key>
     <string>com.tonioriol.adrenaline.helper</string>
+    <key>RunAtLoad</key>
+    <true/>
     <key>MachServices</key>
     <dict>
         <key>com.tonioriol.adrenaline.helper</key>

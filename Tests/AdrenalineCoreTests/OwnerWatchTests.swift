@@ -43,6 +43,15 @@ final class OwnerWatchTests: XCTestCase {
         wait(for: [abandoned], timeout: 5)
     }
 
+    func testAwaitedOwnerThatNeverComesIsReported() {
+        let abandoned = expectation(description: "abandoned")
+        let watch = OwnerWatch(grace: 0.1) { abandoned.fulfill() }
+
+        watch.awaitOwner()
+
+        wait(for: [abandoned], timeout: 5)
+    }
+
     func testReopenedAppWithinTheGraceKeepsPrevention() throws {
         let abandoned = expectation(description: "abandoned")
         abandoned.isInverted = true

@@ -11,6 +11,8 @@ NS_ASSUME_NONNULL_BEGIN
 - (instancetype)init NS_UNAVAILABLE;
 
 - (void)addOwner:(pid_t)pid;
+/// Starts the grace period with no owner known: a previous helper left prevention on.
+- (void)awaitOwner;
 - (void)removeAllOwners;
 
 @end

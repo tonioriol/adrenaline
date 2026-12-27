@@ -5,6 +5,9 @@ public final class LidCloseController: LidCloseControlling {
     private var isWanted = false
     private var updatePending = false
     private var updateOffered = false
+    private var isUpdating = false
+    /// A turn-on that found no helper answering while the new one replaced it.
+    private var enableAfterUpdate: (() -> Void)?
 
     public init(helperClient: PrivilegedHelperClientProtocol = PrivilegedHelperClient()) {
         self.helperClient = helperClient
@@ -12,19 +15,27 @@ public final class LidCloseController: LidCloseControlling {
 
     public func enable(completion: @escaping (Error?) -> Void) {
         isWanted = true
+        let finish: (Error?) -> Void = { [weak self] error in
+            if error != nil { self?.isWanted = false }
+            completion(error)
+        }
         helperClient.helperVersion { [weak self] result in
             guard let self else { return }
             if case .success(let version) = result {
                 self.updatePending = version != AdrenalineHelperConstants.helperVersion
-                self.helperClient.enableLidClosePrevention(completion: completion)
+                self.helperClient.enableLidClosePrevention(completion: finish)
+                return
+            }
+            if self.isUpdating {
+                self.enableAfterUpdate = { [weak self] in self?.enable(completion: completion) }
                 return
             }
             self.helperClient.installHelper { [weak self] error in
                 if let error {
-                    completion(error)
+                    finish(error)
                     return
                 }
-                self?.helperClient.enableLidClosePrevention(completion: completion)
+                self?.helperClient.enableLidClosePrevention(completion: finish)
             }
         }
     }
@@ -47,12 +58,23 @@ public final class LidCloseController: LidCloseControlling {
     private func updateHelperIfPending() {
         guard updatePending, isWanted, !updateOffered else { return }
         updateOffered = true
+        isUpdating = true
         helperClient.installHelper { [weak self] error in
-            guard let self, error == nil else { return }
+            guard let self else { return }
+            self.isUpdating = false
+            if let enableAfterUpdate = self.enableAfterUpdate {
+                self.enableAfterUpdate = nil
+                enableAfterUpdate()
+                return
+            }
+            guard error == nil else { return }
             self.updatePending = false
-            // The new helper has to learn which process it is keeping the Mac awake for.
+            // The new helper has to learn which process it is keeping the Mac awake for, and a
+            // turn-off made while it replaced the old one may have reached neither.
             if self.isWanted {
                 self.helperClient.enableLidClosePrevention { _ in }
+            } else {
+                self.helperClient.disableLidClosePrevention { _ in }
             }
         }
     }
