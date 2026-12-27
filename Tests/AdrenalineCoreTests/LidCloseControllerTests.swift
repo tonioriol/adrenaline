@@ -2,7 +2,11 @@ import XCTest
 @testable import AdrenalineCore
 
 private final class FakePrivilegedHelperClient: PrivilegedHelperClientProtocol {
-    var installed = false
+    var installedVersion: Int?
+    var installed: Bool { installedVersion == AdrenalineHelperConstants.helperVersion }
+    /// Set to leave the password prompt unanswered; call it to answer.
+    var holdsInstall = false
+    var answerInstall: (() -> Void)?
     var enabled = false
     var installCallCount = 0
     var enableCallCount = 0
@@ -12,14 +16,19 @@ private final class FakePrivilegedHelperClient: PrivilegedHelperClientProtocol {
     var enableError: Error?
     var disableError: Error?
 
-    func installOrUpdateHelperIfNeeded(completion: @escaping (Error?) -> Void) {
+    func helperVersion(completion: @escaping (Result<Int, Error>) -> Void) {
+        completion(installedVersion.map { .success($0) } ?? .failure(TestError(errorDescription: "no helper")))
+    }
+
+    func installHelper(completion: @escaping (Error?) -> Void) {
         installCallCount += 1
-        if let installError {
+        answerInstall = { [self] in
+            if installError == nil {
+                installedVersion = AdrenalineHelperConstants.helperVersion
+            }
             completion(installError)
-            return
         }
-        installed = true
-        completion(nil)
+        if !holdsInstall { answerInstall?() }
     }
 
     func enableLidClosePrevention(completion: @escaping (Error?) -> Void) {
@@ -95,6 +104,53 @@ final class LidCloseControllerTests: XCTestCase {
         XCTAssertFalse(helper.enabled)
         XCTAssertEqual(helper.installCallCount, 1)
         XCTAssertEqual(helper.enableCallCount, 1)
+    }
+
+    private func enableWithOutdatedHelper(_ helper: FakePrivilegedHelperClient) -> LidCloseController {
+        helper.installedVersion = AdrenalineHelperConstants.helperVersion - 1
+        let controller = LidCloseController(helperClient: helper)
+        controller.enable { XCTAssertNil($0) }
+        XCTAssertEqual(helper.installCallCount, 0, "asked before the old helper confirmed")
+        controller.status { _ in }
+        return controller
+    }
+
+    func testOutdatedHelperProtectsWhileItsUpdateWaitsForThePassword() {
+        let helper = FakePrivilegedHelperClient()
+        helper.holdsInstall = true
+        let controller = enableWithOutdatedHelper(helper)
+
+        XCTAssertTrue(helper.enabled)
+        XCTAssertEqual(helper.installCallCount, 1)
+        XCTAssertEqual(helper.enableCallCount, 1)
+
+        helper.answerInstall?()
+        XCTAssertEqual(helper.enableCallCount, 2, "the new helper was not told who it works for")
+        withExtendedLifetime(controller) {}
+    }
+
+    func testUpdateAnsweredAfterTurningOffDoesNotTurnItBackOn() {
+        let helper = FakePrivilegedHelperClient()
+        helper.holdsInstall = true
+        let controller = enableWithOutdatedHelper(helper)
+
+        controller.disable { _ in }
+        helper.answerInstall?()
+
+        XCTAssertFalse(helper.enabled)
+    }
+
+    func testDeclinedUpdateKeepsProtectingAndIsNotAskedAgain() {
+        let helper = FakePrivilegedHelperClient()
+        helper.installError = TestError(errorDescription: "cancelled")
+        let controller = enableWithOutdatedHelper(helper)
+
+        controller.disable { _ in }
+        controller.enable { XCTAssertNil($0) }
+        controller.status { _ in }
+
+        XCTAssertTrue(helper.enabled)
+        XCTAssertEqual(helper.installCallCount, 1)
     }
 
     func testDisableForwardsToHelper() {

@@ -32,21 +32,14 @@ public final class PrivilegedHelperClient: PrivilegedHelperClientProtocol {
         self.helperIdentifier = helperIdentifier
     }
 
-    public func installOrUpdateHelperIfNeeded(completion: @escaping (Error?) -> Void) {
-        helperVersion { [weak self] result in
-            switch result {
-            case .success(let version) where version == AdrenalineHelperConstants.helperVersion:
-                DispatchQueue.main.async { completion(nil) }
-            default:
-                guard let self else {
-                    DispatchQueue.main.async { completion(nil) }
-                    return
-                }
-                do {
-                    try self.blessHelper()
-                    DispatchQueue.main.async { completion(nil) }
-                } catch {
-                    DispatchQueue.main.async { completion(error) }
+    public func installHelper(completion: @escaping (Error?) -> Void) {
+        // Blocks while the password prompt is up.
+        DispatchQueue.global(qos: .userInitiated).async {
+            let result = Result { try self.blessHelper() }
+            DispatchQueue.main.async {
+                switch result {
+                case .success: completion(nil)
+                case .failure(let error): completion(error)
                 }
             }
         }
@@ -89,13 +82,13 @@ public final class PrivilegedHelperClient: PrivilegedHelperClientProtocol {
         }
     }
 
-    private func helperVersion(completion: @escaping (Result<Int, Error>) -> Void) {
+    public func helperVersion(completion: @escaping (Result<Int, Error>) -> Void) {
         withHelperConnection { helper, complete in
             helper.helperVersion { version in
                 complete(.success(version.intValue))
             }
         } completion: { result in
-            completion(result)
+            DispatchQueue.main.async { completion(result) }
         }
     }
 

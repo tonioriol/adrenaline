@@ -34,8 +34,13 @@ let package = Package(
                 .linkedFramework("Foundation"),
             ]
         ),
+        .target(
+            name: "AdrenalineHelperSupport",
+            linkerSettings: [.linkedFramework("Foundation")]
+        ),
         .executableTarget(
             name: "AdrenalineHelper",
+            dependencies: ["AdrenalineHelperSupport"],
             linkerSettings: [
                 .linkedFramework("Foundation"),
                 .linkedFramework("IOKit"),
@@ -58,7 +63,7 @@ let package = Package(
         ),
         .testTarget(
             name: "AdrenalineCoreTests",
-            dependencies: ["AdrenalineCore"]
+            dependencies: ["AdrenalineCore", "AdrenalineHelperSupport"]
         ),
     ]
 )

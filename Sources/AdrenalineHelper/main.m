@@ -12,12 +12,17 @@
 
 #import <Foundation/Foundation.h>
 #import <IOKit/IOKitLib.h>
+#import <IOKit/pwr_mgt/IOPMLib.h>
 #import <Security/Security.h>
+#import "OwnerWatch.h"
 
 static NSString *const kHelperMachServiceName = @"com.tonioriol.adrenaline.helper";
 static NSString *const kAppCodeSigningRequirement = @"anchor apple generic and identifier \"com.tonioriol.adrenaline\" and certificate leaf[subject.OU] = \"B65K228Z97\" and certificate leaf[field.1.2.840.113635.100.6.1.13] exists";
-static const NSInteger kHelperVersion = 1;
+static const NSInteger kHelperVersion = 2;
 static NSString *const kSleepDisabledKey = @"SleepDisabled";
+/// How long prevention outlives an app that crashed or was force quit: long enough for a
+/// watchdog to reopen the app without a closed Mac falling asleep in between.
+static const NSTimeInterval kAbandonedGrace = 300;
 
 // Private IOKit power-management SPI (same calls `pmset disablesleep` uses).
 extern IOReturn IOPMSetSystemPowerSetting(CFStringRef key, CFTypeRef value);
@@ -33,7 +38,20 @@ extern CFDictionaryRef IOPMCopySystemPowerSettings(void);
 @interface HelperDelegate : NSObject <NSXPCListenerDelegate, AdrenalineHelperProtocol>
 @end
 
-@implementation HelperDelegate
+@implementation HelperDelegate {
+    OwnerWatch *_ownerWatch;
+    BOOL _engaged;
+}
+
+- (instancetype)init {
+    if ((self = [super init])) {
+        __weak typeof(self) weakSelf = self;
+        _ownerWatch = [[OwnerWatch alloc] initWithGrace:kAbandonedGrace onAbandoned:^{
+            [weakSelf releaseAbandonedPrevention];
+        }];
+    }
+    return self;
+}
 
 - (BOOL)listener:(NSXPCListener *)listener shouldAcceptNewConnection:(NSXPCConnection *)connection {
     if (![HelperDelegate clientSatisfiesCodeSigningRequirement:connection]) {
@@ -47,11 +65,21 @@ extern CFDictionaryRef IOPMCopySystemPowerSettings(void);
 }
 
 - (void)enableLidClosePreventionWithReply:(void (^)(NSNumber *, NSString *))reply {
-    [self setLidClosePrevention:YES reply:reply];
+    pid_t pid = NSXPCConnection.currentConnection.processIdentifier;
+    // On the main queue with the watch, so an expiring grace can't clear a fresh request.
+    dispatch_sync(dispatch_get_main_queue(), ^{
+        self->_engaged = YES;
+        [self->_ownerWatch addOwner:pid];
+        [self setLidClosePrevention:YES reply:reply];
+    });
 }
 
 - (void)disableLidClosePreventionWithReply:(void (^)(NSNumber *, NSString *))reply {
-    [self setLidClosePrevention:NO reply:reply];
+    dispatch_sync(dispatch_get_main_queue(), ^{
+        self->_engaged = NO;
+        [self->_ownerWatch removeAllOwners];
+        [self setLidClosePrevention:NO reply:reply];
+    });
 }
 
 - (void)readLidClosePreventionStatusWithReply:(void (^)(NSNumber *, NSString *))reply {
@@ -81,6 +109,47 @@ extern CFDictionaryRef IOPMCopySystemPowerSettings(void);
         return;
     }
     reply(@(actual.boolValue == enabled), nil);
+}
+
+// MARK: - App Ended Without Turning Off
+
+- (void)releaseAbandonedPrevention {
+    _engaged = NO;
+    [self setLidClosePrevention:NO reply:^(NSNumber *success, NSString *errorMessage) {
+        NSLog(@"Adrenaline ended without turning lid-close prevention off; released: %@ %@", success, errorMessage ?: @"");
+    }];
+    [self sleepIfLidClosedWithAttempts:5];
+}
+
+/// macOS only acts on the lid when it moves, so a lid closed earlier needs the sleep it was denied.
+/// The kernel applies the cleared setting asynchronously and refuses to sleep until then.
+- (void)sleepIfLidClosedWithAttempts:(NSInteger)attempts {
+    if (_engaged || attempts == 0 || ![HelperDelegate closedLidShouldSleep]) {
+        return;
+    }
+    io_connect_t connection = IOPMFindPowerManagement(MACH_PORT_NULL);
+    IOReturn result = connection == MACH_PORT_NULL ? kIOReturnError : IOPMSleepSystem(connection);
+    if (connection != MACH_PORT_NULL) {
+        IOServiceClose(connection);
+    }
+    if (result == kIOReturnSuccess) {
+        return;
+    }
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC), dispatch_get_main_queue(), ^{
+        [self sleepIfLidClosedWithAttempts:attempts - 1];
+    });
+}
+
+/// False with the lid open, and with an external display on power (closed-lid desktop use).
++ (BOOL)closedLidShouldSleep {
+    io_service_t rootDomain = IOServiceGetMatchingService(MACH_PORT_NULL, IOServiceMatching("IOPMrootDomain"));
+    if (rootDomain == IO_OBJECT_NULL) {
+        return NO;
+    }
+    id closed = CFBridgingRelease(IORegistryEntryCreateCFProperty(rootDomain, CFSTR("AppleClamshellState"), NULL, 0));
+    id causesSleep = CFBridgingRelease(IORegistryEntryCreateCFProperty(rootDomain, CFSTR("AppleClamshellCausesSleep"), NULL, 0));
+    IOObjectRelease(rootDomain);
+    return [closed isEqual:@YES] && [causesSleep isEqual:@YES];
 }
 
 + (nullable NSNumber *)readSleepDisabled {
