@@ -4,6 +4,17 @@ All notable changes to Adrenaline are documented here. Adrenaline follows [Seman
 
 - - -
 
+## [v0.10.0](https://github.com/tonioriol/adrenaline/releases/tag/v0.10.0) - 2026-12-30
+
+#### Features
+- Open Adrenaline again by itself after a crash, a kill or a failed update
+
+#### Bug Fixes
+- Never clear a sleep setting the user made after a power cut
+
+- - -
+
+
 ## [v0.9.5](https://github.com/tonioriol/adrenaline/releases/tag/v0.9.5) - 2026-12-27
 
 #### Bug Fixes
