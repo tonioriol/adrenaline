@@ -17,7 +17,8 @@ Other agents work in this checkout and commit straight to `main`.
   the real `UserDefaults` domain: a unique `/tmp` socket and a UUID `suiteName`, as
   `HoldSocketServerTests` and `PreferencesStoreTests` do.
 - Build into your own directory: `make app BUILD_DIR=build/<your-task>`, run with `open
-  build/<your-task>/Adrenaline.app`.
+  build/<your-task>/Adrenaline.app`. End it with Quit in its menu: killed, it opens itself again
+  after 5 seconds and takes the live hold socket from the installed app.
 
 ## `/Applications/Adrenaline.app` is shared, live infrastructure
 

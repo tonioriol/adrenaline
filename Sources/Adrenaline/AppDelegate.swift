@@ -2,6 +2,7 @@ import AppKit
 import AdrenalineCore
 
 final class AppDelegate: NSObject, NSApplicationDelegate {
+    private let crashReopener = CrashReopener()
     private var preferences: PreferencesStore?
     private var menuBarController: MenuBarController?
     private var coordinator: AppCoordinator?
@@ -13,6 +14,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     private var holdSocketServer: HoldSocketServer?
 
     func applicationDidFinishLaunching(_ notification: Notification) {
+        crashReopener.start()
         let preferences = PreferencesStore()
         let state = AppState()
         let awake = AwakeController()
@@ -53,6 +55,8 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
         )
 
         let updater = SparkleUpdaterController()
+        updater.onRelaunch = { [crashReopener] in crashReopener.updating() }
+        updater.onCycleEnd = { [crashReopener] in crashReopener.updateEnded() }
         let diskTypeDetector = DiskTypeDetector()
 
         self.preferences = preferences
@@ -96,6 +100,7 @@ final class AppDelegate: NSObject, NSApplicationDelegate {
     }
 
     func applicationShouldTerminate(_ sender: NSApplication) -> NSApplication.TerminateReply {
+        crashReopener.quitting()
         guard let coordinator else { return .terminateNow }
         stayUnlockedController?.prepareForTermination()
         coordinator.shutdownCleanup {

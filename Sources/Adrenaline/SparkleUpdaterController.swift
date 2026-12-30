@@ -41,6 +41,11 @@ final class SparkleUpdaterController: NSObject, Updating, SPUUpdaterDelegate, SP
         }
     }
 
+    /// Called when an update is about to end the app and open the new version.
+    var onRelaunch: (() -> Void)?
+    /// Called when an update check or an update is over and the app still runs.
+    var onCycleEnd: (() -> Void)?
+
     override init() {
         super.init()
         self.controller = SPUStandardUpdaterController(
@@ -70,6 +75,7 @@ final class SparkleUpdaterController: NSObject, Updating, SPUUpdaterDelegate, SP
     }
 
     func updater(_ updater: SPUUpdater, didFinishUpdateCycleFor updateCheck: SPUUpdateCheck, error: Error?) {
+        onCycleEnd?()
         // Check flag synchronously — no Task ordering issues.
         let alreadyHandled = resultLock.withLock {
             let v = resultHandled
@@ -97,6 +103,10 @@ final class SparkleUpdaterController: NSObject, Updating, SPUUpdaterDelegate, SP
         let displayVersion = item.displayVersionString
         os_log("update available: %{public}@", log: Self.log, type: .info, displayVersion)
         publishStatus(.updateAvailable(version: displayVersion))
+    }
+
+    func updaterWillRelaunchApplication(_ updater: SPUUpdater) {
+        onRelaunch?()
     }
 
     func updaterDidNotFindUpdate(_ updater: SPUUpdater) {

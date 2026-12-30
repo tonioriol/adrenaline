@@ -10,6 +10,8 @@ Keep your Mac awake from the menu bar — even with the lid closed.
 | Auto | Prevent sleep only while at least one external hold is active | Lower half filled; a dot while a hold keeps it on |
 | On | Always prevent sleep, regardless of external holds | Filled pill |
 
+If it crashes, Adrenaline opens again by itself in the background within seconds, in the mode it was in. That includes Force Quit; to close it, use Quit in the menu. If it crashes four times with less than 10 minutes between crashes, it stays closed and a notification says so.
+
 Adrenaline remembers your mode. On upgrade, the previous enabled setting becomes On; the previous disabled setting becomes Auto so existing integrations still work.
 
 Auto and On each keep their own settings, so for example Auto can let the display sleep while On keeps it awake. The menu edits the current mode's settings (in Off, On's), under a "When Auto" or "When On" heading; switching mode while awake applies the new mode's settings at once. Your settings from before this split start as both. The options are:

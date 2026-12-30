@@ -111,6 +111,8 @@ case "status":
     }
 case "hold":
     hold(Array(arguments.dropFirst()))
+case CrashReopener.command where arguments.count == 3: // Started by the app itself.
+    CrashWatch().run(app: arguments[1], count: Int(arguments[2]) ?? 0)
 case "-h", "--help", "help":
     print(usage)
 default:
